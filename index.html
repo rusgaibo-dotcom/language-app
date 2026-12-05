@@ -204,7 +204,7 @@ const canListen=()=>!!(P.tts||window.speechSynthesis);
 /* Spracheingabe: gedrückt halten zum Sprechen, loslassen zum Senden.
    Wege: in Claude die Diktierfunktion; als PWA Aufnahme + Server-Erkennung (STT_URL, Whisper);
    in einem normalen Safari- oder Chrome-Tab notfalls die Spracherkennung des Browsers. */
-const STT_URL="";
+const STT_URL="https://sprach-app-stt.rusgaibo.workers.dev";
 const iosStandalone=navigator.standalone===true||(matchMedia("(display-mode: standalone)").matches&&/iP(hone|ad|od)/.test(navigator.userAgent));
 const Mic={on:false,h:null,buf:"",rec:null,mr:null,stream:null,err:"",
  kind(){if(P.dict)return"dict";if(!inClaude&&STT_URL&&navigator.mediaDevices&&window.MediaRecorder)return"rec";if(!inClaude&&SR&&!iosStandalone)return"sr";return null},
