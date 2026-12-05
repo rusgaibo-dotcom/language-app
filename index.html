@@ -70,7 +70,15 @@ p{margin:0 0 10px}
 .prog{height:4px;background:var(--soft);border-radius:9px;overflow:hidden;flex:1}
 .prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
 .x{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--mute);margin-left:-10px}
-#stage{flex:1;display:flex;flex-direction:column;justify-content:center;padding:18px 0;gap:14px}
+#stage{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:12px 0;gap:12px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.sess{overflow:hidden;position:fixed;inset:0}
+body.sess #app{position:fixed;left:0;right:0;top:var(--vt,0);height:var(--vh,100%);min-height:0;padding-bottom:max(env(safe-area-inset-bottom),10px)}
+@media (max-height:520px){body.sess #app{padding-bottom:8px}}
+#micmsg{font-size:14px;color:var(--acc);min-height:0;padding:0 2px}#micmsg:not(:empty){padding-bottom:8px}#micmsg.warn{color:var(--bad)}
+.clbl{flex:none;align-self:center;font-size:12px;color:var(--mute);padding-right:2px}
+#mic,#shadow{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#shadow.rec{background:var(--bad);color:#fff;border-color:transparent}
+.help .item{align-items:flex-start;gap:12px}.help .item>b:first-child{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accSoft);color:var(--acc);display:grid;place-items:center;font-size:13px;margin-top:2px}
 .lbl{font-size:13px;color:var(--mute);font-weight:500}
 .es{font-family:var(--serif);font-size:clamp(28px,8vw,38px);line-height:1.15;font-weight:500;text-wrap:balance}
 .de{font-size:clamp(22px,6vw,28px);line-height:1.25;font-weight:550;text-wrap:balance}
@@ -193,24 +201,63 @@ function say(text){
 }
 const canListen=()=>!!(P.tts||window.speechSynthesis);
 
-/* Spracheingabe */
-const Mic={on:false,h:null,buf:"",rec:null,
- avail(){return !!(P.dict||(!inClaude&&SR))},
+/* Spracheingabe: gedrückt halten zum Sprechen, loslassen zum Senden.
+   Wege: in Claude die Diktierfunktion; als PWA Aufnahme + Server-Erkennung (STT_URL, Whisper);
+   in einem normalen Safari- oder Chrome-Tab notfalls die Spracherkennung des Browsers. */
+const STT_URL="";
+const iosStandalone=navigator.standalone===true||(matchMedia("(display-mode: standalone)").matches&&/iP(hone|ad|od)/.test(navigator.userAgent));
+const Mic={on:false,h:null,buf:"",rec:null,mr:null,stream:null,err:"",
+ kind(){if(P.dict)return"dict";if(!inClaude&&STT_URL&&navigator.mediaDevices&&window.MediaRecorder)return"rec";if(!inClaude&&SR&&!iosStandalone)return"sr";return null},
+ avail(){return !!this.kind()},
  start(h){
-  this.h=h;this.buf="";
+  this.h=h;this.buf="";this.err="";
   if(P.tts)try{P.tts.stop()}catch(e){}
   if(window.speechSynthesis)speechSynthesis.cancel();
-  if(P.dict){this.on=true;P.dict.start().catch(e=>{this.on=false;if(e&&e.code==="not_granted"){P.dict=null;refreshMic()}this.h&&this.h.end("")});}
-  else if(SR){const r=new SR();r.lang="es-ES";r.interimResults=true;r.continuous=false;
-   r.onresult=e=>{let f="",p="";for(const x of e.results){if(x.isFinal)f+=x[0].transcript;else p+=x[0].transcript}this.buf=f.trim();this.h&&this.h.partial((f+" "+p).trim())};
-   r.onerror=()=>{};r.onend=()=>this.ended();this.rec=r;this.on=true;try{r.start()}catch(e){this.on=false}}
+  const k=this.kind();this.on=true;micMsg("Ich höre zu … loslassen zum Senden");
+  if(k==="dict"){micMsg("Ich höre zu … nochmal tippen zum Senden");P.dict.start().catch(e=>{if(e&&e.code==="not_granted"){P.dict=null}this.fail(e&&e.code==="not_granted"?"perm":"other")})}
+  else if(k==="rec"){
+   const go=s=>{if(!this.on)return;const mt=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    const r=new MediaRecorder(s,mt?{mimeType:mt}:undefined);const ch=[];r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+    r.onstop=()=>this.upload(new Blob(ch,{type:r.mimeType||mt||"audio/mp4"}));r.start();this.mr=r;this.t0=Date.now()};
+   (this.stream&&this.stream.active?Promise.resolve(this.stream):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(s=>this.stream=s)).then(go).catch(()=>this.fail("perm"));
+  }
+  else if(k==="sr"){const r=new SR();r.lang="es-ES";r.interimResults=true;r.continuous=true;
+   r.onresult=e=>{let f="",p="";for(const x of e.results){if(x.isFinal)f+=x[0].transcript;else p+=x[0].transcript}this.buf=(f+" "+p).trim();this.h&&this.h.partial(this.buf)};
+   r.onerror=e=>{this.err=e.error};r.onend=()=>this.ended();this.rec=r;try{r.start()}catch(e){this.fail("other")}}
   refreshMic();
  },
- stop(){if(P.dict)P.dict.stop().catch(()=>{});else if(this.rec)this.rec.stop()},
+ stop(){const k=this.kind();if(!this.on)return;micMsg("");
+  if(k==="dict")P.dict.stop().catch(()=>{});
+  else if(k==="rec"){if(this.mr&&this.mr.state!=="inactive"){micMsg("Erkenne …");this.mr.stop()}else this.fail("short")}
+  else if(this.rec)this.rec.stop();
+ },
+ async upload(blob){
+  if(Date.now()-(this.t0||0)<450||blob.size<1500)return this.fail("short");
+  try{const r=await fetch(STT_URL,{method:"POST",headers:{"Content-Type":blob.type||"audio/mp4"},body:blob});const j=await r.json();this.buf=String(j.text||"").trim()}
+  catch(e){return this.fail("net")}
+  this.ended();
+ },
+ release(){if(this.stream){this.stream.getTracks().forEach(t=>t.stop());this.stream=null}},
+ fail(why){this.err=why;this.ended()},
  partial(t){this.h&&this.h.partial((this.buf+" "+t).trim())},
  final(t){this.buf=(this.buf+" "+t).trim();this.h&&this.h.partial(this.buf)},
- ended(){if(!this.on)return;this.on=false;const h=this.h;this.h=null;refreshMic();h&&h.end(this.buf)}
+ ended(){if(!this.on)return;this.on=false;const h=this.h;this.h=null;refreshMic();
+  const e=this.err;
+  if(!this.buf)micMsg(e==="perm"||e==="not-allowed"||e==="service-not-allowed"?"Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.":e==="short"?"Halte die Taste gedrückt, solange du sprichst.":e==="net"||e==="network"?"Spracherkennung gerade nicht erreichbar. Tippen geht immer.":"Nichts verstanden. Nochmal versuchen oder tippen.",true);
+  else micMsg("");
+  h&&h.end(this.buf)}
 };
+let msgT=null;
+function micMsg(t,warn){const b=$("#bar"),m=(b&&b.style.display==="none"&&$("#shres"))||$("#micmsg");if(!m)return;if(m.id==="shres"&&!t)return;m.textContent=t;m.classList.toggle("warn",!!warn);clearTimeout(msgT);if(warn)msgT=setTimeout(()=>{m.textContent=""},4500)}
+function bindMic(btn,handler,guard){
+ let t0=0;
+ const begin=()=>{if(Mic.on){Mic.stop();return}if(guard&&!guard())return;t0=Date.now();Mic.start(handler())};
+ btn.addEventListener("contextmenu",e=>e.preventDefault());
+ btn.addEventListener("pointerdown",e=>{e.preventDefault();if(Mic.kind()==="dict"&&e.pointerType!=="mouse")return;begin()});
+ btn.addEventListener("click",e=>{if(Mic.kind()==="dict"&&e.pointerType!=="mouse")begin()});
+ const up=e=>{e.preventDefault();if(Mic.on&&Mic.kind()!=="dict"&&Date.now()-t0>350)Mic.stop()};
+ btn.addEventListener("pointerup",up);btn.addEventListener("pointercancel",up);
+}
 
 /* ---------- Zustand und Speicherung ---------- */
 const KEY="sprachapp.v1";
@@ -270,8 +317,11 @@ function check(input,c,spoken){
 
 /* ---------- Bildschirme ---------- */
 const app=$("#app");
+const VV=window.visualViewport;
+function fit(){const h=VV?VV.height:innerHeight,t=VV?VV.offsetTop:0;document.documentElement.style.setProperty("--vh",h+"px");document.documentElement.style.setProperty("--vt",t+"px");if(document.body.classList.contains("sess")&&window.scrollY)window.scrollTo(0,0)}
+if(VV){VV.addEventListener("resize",fit);VV.addEventListener("scroll",fit)}addEventListener("resize",fit);
 let S=null;
-function route(){S=null;if(!st.lang)return onboarding();home()}
+function route(){S=null;document.body.classList.remove("sess");Mic.release();window.scrollTo(0,0);if(!st.lang)return onboarding();home()}
 
 function onboarding(step){
  if(step==="goal"){
@@ -344,7 +394,8 @@ function home(){
 function buildSteps(roleOnly){
  if(roleOnly)return[{t:"role",u:roleOnly,free:true},{t:"sum"}];
  const steps=[];
- dueIds().slice(0,30).forEach((id,k)=>{const c=st.cards[id];const modes=["write",canListen()?"listen":"write",Mic.avail()?"speak":"write"];steps.push({t:"ex",id,mode:st.extra[id]?"write":modes[(c.reps+k)%3]})});
+ if(!st.seenHelp)steps.push({t:"help"});
+ dueIds().slice(0,30).forEach((id,k)=>{const c=st.cards[id];const modes=["write",canListen()?"listen":"write","write"];steps.push({t:"ex",id,mode:st.extra[id]?"write":modes[(c.reps+k)%3]})});
  const u=nextUnit();
  if(u){
   steps.push({t:"dialog",u:u.id});
@@ -356,31 +407,28 @@ function buildSteps(roleOnly){
  return steps;
 }
 function startSession(roleOnly){
+ document.body.classList.add("sess");fit();
  S={steps:buildSteps(typeof roleOnly==="string"?roleOnly:null),i:0,retr:0,ok:0,t0:Date.now(),errors:[],graded:{},tries:{},busy:false};
  app.innerHTML=`<div class="top" style="gap:10px"><button class="x" id="quit" aria-label="Beenden">✕</button><div class="prog"><i id="pb"></i></div></div>
  <div id="stage"></div>
  <div id="bar">
-  <div class="chars" id="chars">${["á","é","í","ó","ú","ñ","ü","¿","¡"].map(c=>`<button data-c="${c}" tabindex="-1">${c}</button>`).join("")}</div>
-  <form class="inrow" id="form" autocomplete="off"><button type="button" class="icon" id="mic" aria-label="Sprechen">${ICON.mic}</button><input id="inp" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" lang="es"><button class="icon go" id="send" aria-label="Senden">${ICON.go}</button></form>
+  <div id="micmsg" aria-live="polite"></div>
+  <div class="chars" id="chars"><span class="clbl">Sonderzeichen</span>${["á","é","í","ó","ú","ñ","ü","¿","¡"].map(c=>`<button data-c="${c}" tabindex="-1">${c}</button>`).join("")}</div>
+  <form class="inrow" id="form" autocomplete="off"><button type="button" class="icon" id="mic" aria-label="Gedrückt halten und sprechen">${ICON.mic}</button><input id="inp" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" lang="es"><button class="icon go" id="send" aria-label="Senden">${ICON.go}</button></form>
   <div class="under"><button type="button" id="hint">Tipp</button><button type="button" id="dunno">Weiß ich nicht</button></div>
  </div>`;
  $("#quit").onclick=()=>{finishLog();route()};
- $("#chars").addEventListener("mousedown",e=>e.preventDefault());
+ $("#chars").addEventListener("pointerdown",e=>e.preventDefault());$("#chars").addEventListener("mousedown",e=>e.preventDefault());
  $("#chars").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;const i=$("#inp"),p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+b.dataset.c+i.value.slice(i.selectionEnd??p);i.focus();i.setSelectionRange(p+1,p+1)};
  $("#form").onsubmit=e=>{e.preventDefault();submit(false)};
- $("#mic").onclick=micClick;
+ bindMic($("#mic"),()=>{const i=$("#inp");i.value="";return{partial:t=>{i.value=t},end:t=>{i.value=t;if(t.trim()&&S&&(S.mode==="ex"&&!S.answered||S.mode==="role"))submit(true)}}},()=>!(S&&S.answered));
  $("#hint").onclick=hint;
  $("#dunno").onclick=()=>{if(S.mode==="ex"&&!S.answered)answer("",false,true)};
  show();
 }
-function refreshMic(){const m=$("#mic");if(!m)return;m.style.display=Mic.avail()?"":"none";m.classList.toggle("rec",Mic.on)}
-function micClick(){
- if(Mic.on){Mic.stop();return}
- if(S&&S.answered)return;
- const i=$("#inp");i.value="";
- Mic.start({partial:t=>{i.value=t},end:t=>{i.value=t;if(t.trim())submit(true)}});
-}
+function refreshMic(){const sh=$("#shadow");if(sh)sh.classList.toggle("rec",Mic.on);const m=$("#mic");if(!m)return;m.style.display=Mic.avail()?"":"none";m.classList.toggle("rec",Mic.on)}
 function setBar(mode,ph){
+ if(mode==="none"&&Mic.on)Mic.stop();
  const bar=$("#bar");bar.style.display=mode==="none"?"none":"";
  $("#chars").style.display=mode==="none"?"none":"";
  $(".under").style.visibility=S.mode==="ex"?"visible":"hidden";
@@ -392,28 +440,44 @@ function show(){
  const step=S.steps[S.i];progress();
  S.answered=false;S.hinted=0;S.tStart=Date.now();S.mode=step.t;
  const i=$("#inp");if(i)i.value="";
- ({ex:showEx,intro:showIntro,dialog:showDialog,role:showRole,sum:showSum})[step.t](step);
+ $("#stage").style.justifyContent="";
+ ({ex:showEx,intro:showIntro,dialog:showDialog,role:showRole,sum:showSum,help:showHelp})[step.t](step);
 }
 function next(){S.i++;if(S.i>=S.steps.length)return route();show()}
 const focusInp=()=>{const i=$("#inp");if(i&&document.activeElement!==i)i.focus({preventScroll:true})};
 
 function showIntro(step){
  const c=card(step.id);
- $("#stage").innerHTML=`<div class="lbl">Neu</div><div class="es">${esc(c.es)}</div><div class="sub">${esc(c.de)}</div>
- <div class="row" style="margin-top:6px"><button class="speak" id="spk" aria-label="Anhören">${ICON.spk}</button><span class="small mute">Einmal laut nachsprechen, dann Enter.</span></div>`;
- $("#spk").onclick=()=>{say(c.es);focusInp()};
- setBar("input","Abtippen oder Enter");
- S.mode="intro";say(c.es);focusInp();
+ $("#stage").innerHTML=`<div class="lbl">Neuer Satz</div><div class="es">${esc(c.es)}</div><div class="sub">${esc(c.de)}</div>
+ <div class="row" style="margin-top:4px"><button class="speak" id="spk" aria-label="Anhören">${ICON.spk}</button>${Mic.avail()?`<button class="speak" id="shadow" aria-label="Nachsprechen">${ICON.mic}</button><span class="small mute" id="shres">Anhören und nachsprechen: Mikrofon gedrückt halten.</span>`:`<span class="small mute">Anhören und einmal laut nachsprechen.</span>`}</div>
+ <button class="btn" id="inext" data-primary style="margin-top:10px">Weiter</button>`;
+ $("#spk").onclick=()=>say(c.es);
+ const sh=$("#shadow");
+ if(sh)bindMic(sh,()=>({partial:t=>{$("#shres").textContent=t},end:t=>{if(!t)return;const r=check(t,c,true);const o=$("#shres");o.textContent=(r.r==="bad"?"Nochmal: ":"Gut: ")+t;o.style.color=r.r==="bad"?"var(--bad)":"var(--ok)"}}));
+ $("#inext").onclick=()=>next();
+ setBar("none");if(document.activeElement&&document.activeElement.id==="inp")document.activeElement.blur();
+ say(c.es);
+}
+function showHelp(){
+ $("#stage").innerHTML=`<h1 style="margin:0">So lernst du hier</h1>
+ <div class="list help">
+  <div class="item"><b>1</b><span>Du lernst ein paar neue Sätze. Danach siehst du nur den deutschen Satz und sagst oder tippst ihn aus dem Gedächtnis auf Spanisch. Die Lösung kommt erst danach.</span></div>
+  ${Mic.avail()?`<div class="item"><b>2</b><span><b>Sprechen:</b> Mikrofon links neben dem Eingabefeld gedrückt halten, sprechen, loslassen. Wie eine Sprachnachricht.</span></div>`:""}
+  <div class="item"><b>${Mic.avail()?3:2}</b><span><b>Sonderzeichen:</b> Die Leiste über dem Eingabefeld fügt á, ñ, ¿ und Co. ein. Fehlen nur Akzente, zählt die Antwort trotzdem, mit Hinweis.</span></div>
+  <div class="item"><b>${Mic.avail()?4:3}</b><span>Wann ein Satz wiederkommt, plant die App für dich. Du musst nichts bewerten.</span></div>
+ </div>
+ <button class="btn" id="hok" data-primary>Verstanden, los geht's</button>`;
+ $("#hok").onclick=()=>{st.seenHelp=true;save();next()};
+ setBar("none");
 }
 function showEx(step){
  const c=card(step.id);S.mode="ex";S.card=c;S.step=step;
  let h="";
  if(step.mode==="listen"){h=`<div class="lbl">Hör zu und schreib, was du hörst</div><div class="row" style="justify-content:center;padding:10px 0"><button class="speak big" id="spk" aria-label="Nochmal anhören">${ICON.spk}</button></div>`}
- else if(step.mode==="speak"){h=`<div class="lbl">Sag es auf Spanisch</div><div class="de">${esc(c.de)}</div><p class="small mute" style="margin:0">Tipp aufs Mikrofon und sprich. Tippen geht auch.</p>`}
- else{h=`<div class="lbl">${st.extra[step.id]?"Dein Fehler von neulich · auf Spanisch":"Auf Spanisch"}</div><div class="de">${esc(c.de)}</div>`}
+ else{h=`<div class="lbl">${st.extra[step.id]?"Dein Fehler von neulich · ":""}${Mic.avail()?"Sag oder tipp es auf Spanisch":"Tipp es auf Spanisch"}</div><div class="de">${esc(c.de)}</div>`}
  $("#stage").innerHTML=h+`<div id="fb"></div>`;
  const spk=$("#spk");if(spk)spk.onclick=()=>{say(c.es);focusInp()};
- setBar("input",step.mode==="listen"?"Was hörst du?":"Antwort");
+ setBar("input",step.mode==="listen"?"Was hörst du?":"Auf Spanisch …");
  if(step.mode==="listen")say(c.es);
  focusInp();
 }
@@ -426,7 +490,6 @@ function submit(spoken){
  if(Mic.on)Mic.stop();
  const v=$("#inp").value;
  if(S.mode==="intro"){
-  if(v.trim()){const r=check(v,S.steps[S.i].id&&card(S.steps[S.i].id),false);if(r.r==="bad"){$("#inp").classList.add("shake");$("#inp").value="";$("#inp").placeholder="Nicht ganz. Nochmal oder Enter";return}}
   return next();
  }
  if(S.mode==="ex"){if(S.answered){clearTimeout(S.adv);return next()}if(!v.trim())return;return answer(v,spoken,false)}
@@ -547,9 +610,9 @@ function showSum(step){
  $("#fin").onclick=route;setBar("none");
 }
 
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&S&&(S.mode==="ex"||S.mode==="intro")&&document.activeElement!==$("#inp")&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();submit(false);return}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&S&&S.mode==="ex"&&document.activeElement!==$("#inp")&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();submit(false);return}
  if(e.key==="Enter"&&document.activeElement!==$("#inp")){const b=document.querySelector("[data-primary]");if(b&&!e.repeat&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();b.click()}}});
-route();
+fit();route();
 initPlatform().then(()=>{if(!S&&st.lang)home()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
