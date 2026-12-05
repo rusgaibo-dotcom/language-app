@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sprach-App">
+<meta name="theme-color" content="#fafaf8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Sprach-App Prototyp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+/* VOICE: ruhig, seriös, konzentriert; ein Lehrbuch, kein Spiel.
+   IDEA: ein Karteikasten; jede Karte wandert nach hinten, je sicherer du sie kannst.
+   PICTURE: der Karteikasten auf der Startseite, die Karte selbst in der Übung.
+   COLOUR and TYPE: Papierweiß, Tinte, ein Kobaltblau; Spanisch in Newsreader, Oberfläche in der Systemschrift (SF auf dem iPhone).
+   LAYOUT: eine Spalte, Daumen-Reichweite unten, Eingabe bleibt stehen, nur die Karte wechselt. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fafaf8,#0f1012);--card:light-dark(#ffffff,#1a1b1e);--ink:light-dark(#16171a,#ececec);
+--mute:light-dark(#6a6c73,#9b9da4);--line:light-dark(#e6e5e1,#2a2b2f);--soft:light-dark(#f1f0ec,#202125);
+--acc:light-dark(#2146d0,#87a2ff);--accInk:light-dark(#ffffff,#0f1012);--accSoft:light-dark(#e9eefc,#1d2440);
+--ok:light-dark(#127245,#55c98f);--okSoft:light-dark(#e6f4ec,#14271d);--bad:light-dark(#b8322a,#ff8478);--badSoft:light-dark(#fbebe9,#2c1716);
+--warn:light-dark(#8a5a00,#f0c060);--warnSoft:light-dark(#fbf3e1,#2a2312);
+--serif:"Newsreader",Georgia,"Times New Roman",serif;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+ padding:max(env(safe-area-inset-top),14px) max(env(safe-area-inset-right),18px) max(env(safe-area-inset-bottom),14px) max(env(safe-area-inset-left),18px)}
+h1{font-size:30px;line-height:1.1;margin:8px 0 6px;letter-spacing:-.01em;text-wrap:balance;font-weight:650}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:28px 0 10px}
+p{margin:0 0 10px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;width:100%;border:0;border-radius:14px;background:var(--acc);color:var(--accInk);font-weight:600;font-size:17px;padding:0 18px}
+.btn.sec{background:var(--soft);color:var(--ink)}
+.btn.ghost{background:none;color:var(--acc);min-height:44px;font-weight:500;font-size:16px}
+.row{display:flex;gap:10px;align-items:center}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.link{background:none;border:0;color:var(--acc);padding:10px 0;min-height:44px;font-size:15px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.list{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.item{display:flex;align-items:center;gap:14px;padding:14px 16px;border:0;border-bottom:1px solid var(--line);width:100%;background:none;text-align:left;min-height:56px}
+.item:last-child{border-bottom:0}
+.item .t{font-weight:550}.item .s{font-size:13px;color:var(--mute)}
+.item[disabled]{cursor:default}.item[disabled] .t{color:var(--mute)}
+.tag{margin-left:auto;font-size:12px;color:var(--mute);background:var(--soft);border-radius:99px;padding:3px 9px;white-space:nowrap}
+.tag.on{background:var(--accSoft);color:var(--acc)}
+/* home */
+.today{display:grid;gap:14px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.num b{display:block;font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--mute)}
+.box{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:end;height:150px;padding:14px 12px 0;background:linear-gradient(var(--soft),var(--card));border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0}
+.slot{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.stack{border-radius:5px 5px 0 0;background:repeating-linear-gradient(to top,var(--card) 0 5px,var(--line) 5px 6px);border:1px solid var(--line);border-bottom:0;min-height:4px;transition:height .5s}
+.slot:last-child .stack{background:repeating-linear-gradient(to top,var(--accSoft) 0 5px,color-mix(in srgb,var(--acc) 35%,transparent) 5px 6px)}
+.boxlbl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 12px 12px;border:1px solid var(--line);border-top:2px solid var(--ink);border-radius:0 0 14px 14px;background:var(--card)}
+.boxlbl div{text-align:center;font-size:12px;color:var(--mute);line-height:1.25}
+.boxlbl b{display:block;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.meter{height:6px;border-radius:9px;background:var(--soft);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--acc);border-radius:9px}
+/* session */
+.prog{height:4px;background:var(--soft);border-radius:9px;overflow:hidden;flex:1}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.x{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--mute);margin-left:-10px}
+#stage{flex:1;display:flex;flex-direction:column;justify-content:center;padding:18px 0;gap:14px}
+.lbl{font-size:13px;color:var(--mute);font-weight:500}
+.es{font-family:var(--serif);font-size:clamp(28px,8vw,38px);line-height:1.15;font-weight:500;text-wrap:balance}
+.de{font-size:clamp(22px,6vw,28px);line-height:1.25;font-weight:550;text-wrap:balance}
+.sub{font-size:17px;color:var(--mute)}
+.speak{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+.speak.big{width:96px;height:96px}
+.speak svg{width:24px;height:24px}.speak.big svg{width:36px;height:36px}
+.fb{border-radius:14px;padding:14px 16px;display:grid;gap:4px}
+.fb.ok{background:var(--okSoft);color:var(--ok)}.fb.bad{background:var(--badSoft);color:var(--bad)}.fb.mid{background:var(--warnSoft);color:var(--warn)}
+.fb .es{color:var(--ink);font-size:24px}
+.fb .you{font-size:14px;color:var(--mute)}
+#bar{position:sticky;bottom:0;background:var(--bg);padding:8px 0 0}
+.chars{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chars button{flex:none;min-width:40px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:17px}
+.inrow{display:flex;gap:8px}
+#inp{flex:1;height:54px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-size:18px;color:var(--ink);font-family:var(--serif)}
+#inp:focus{border-color:var(--acc);outline:none}
+.icon{width:54px;height:54px;border-radius:14px;border:0;background:var(--soft);display:grid;place-items:center;flex:none}
+.icon svg{width:22px;height:22px}
+.icon.go{background:var(--acc);color:var(--accInk)}
+.icon.rec{background:var(--bad);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.icon.rec{animation:none}.stack,.prog i{transition:none}}
+.under{display:flex;justify-content:space-between;gap:8px}
+.under button{background:none;border:0;color:var(--mute);font-size:14px;min-height:40px;padding:0 2px}
+/* dialog */
+.dlg{display:grid;gap:10px}
+.line{display:grid;gap:2px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;width:calc(100% - 28px);justify-self:start}
+.line.r{justify-self:end;background:var(--soft)}
+.line .who{font-size:12px;color:var(--mute)}
+.line .t{font-family:var(--serif);font-size:20px;line-height:1.3}
+.line .tr{font-size:14px;color:var(--mute)}
+/* chat */
+.chat{display:grid;gap:10px;align-content:start}
+.msg{max-width:86%;padding:11px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.msg.me{justify-self:end;background:var(--accSoft);border-color:transparent}
+.msg .t{font-family:var(--serif);font-size:19px;line-height:1.3}
+.msg .tr{font-size:13px;color:var(--mute);margin-top:3px}
+.corr{justify-self:end;max-width:86%;font-size:14px;border-radius:12px;padding:9px 12px;background:var(--warnSoft);color:var(--warn)}
+.corr b{font-family:var(--serif);font-size:17px;color:var(--ink);font-weight:500}
+.goal{font-size:14px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.dots::after{content:"…";animation:pulse 1s infinite}
+.sumg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.err{display:grid;gap:2px;padding:12px 16px;border-bottom:1px solid var(--line)}.err:last-child{border-bottom:0}
+.err .es{font-size:20px}
+.langs .item .flag{width:34px;height:34px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:13px;font-weight:650;color:var(--mute);flex:none}
+.langs .item.av .flag{background:var(--accSoft);color:var(--acc)}
+.note{font-size:13px;color:var(--mute);margin-top:18px;line-height:1.45}
+.confirm{display:none;gap:8px;margin-top:8px}.confirm.on{display:flex}
+</style>
+</head>
+<body>
+<div id="app"><p class="mute">Lädt …</p></div>
+<script>
+{
+/* ---------- Inhalte: Spanisch A1 für Deutschsprachige ---------- */
+const UNITS=[
+{id:"u1",title:"Sich vorstellen",can:"Kann sich vorstellen und nach Name und Herkunft fragen",
+ cards:[["Hola.","Hallo."],["Buenos días.","Guten Morgen."],["¿Cómo te llamas?","Wie heißt du?"],["Me llamo Jonas.","Ich heiße Jonas."],["¿Y tú?","Und du?"],["Mucho gusto.","Freut mich.",["Encantado.","Encantada."]],["Igualmente.","Gleichfalls."],["¿De dónde eres?","Woher kommst du?"],["Soy de Alemania.","Ich komme aus Deutschland."],["Vivo en Madrid.","Ich wohne in Madrid."],["¿Qué tal?","Wie geht's?"],["Bien, gracias.","Gut, danke."],["Hasta luego.","Bis später."]],
+ dialog:[["Lucía","¡Hola! ¿Cómo te llamas?","Hallo! Wie heißt du?"],["Jonas","Hola, me llamo Jonas. ¿Y tú?","Hallo, ich heiße Jonas. Und du?"],["Lucía","Me llamo Lucía. Mucho gusto.","Ich heiße Lucía. Freut mich."],["Jonas","Igualmente. ¿De dónde eres?","Gleichfalls. Woher kommst du?"],["Lucía","Soy de Sevilla. ¿Y tú?","Ich komme aus Sevilla. Und du?"],["Jonas","Soy de Alemania, pero vivo en Madrid.","Ich komme aus Deutschland, aber ich wohne in Madrid."]],
+ role:{scene:"Eine Party in Madrid.",ai:"Lucía, eine freundliche Spanierin aus Sevilla; ihr duzt euch",goal:"Stell dich vor: Name, Herkunft, Wohnort. Frag Lucía auch etwas.",open:["¡Hola! Soy Lucía. ¿Cómo te llamas?","Hallo! Ich bin Lucía. Wie heißt du?"]}},
+{id:"u2",title:"Im Café",can:"Kann im Café bestellen und bezahlen",
+ cards:[["¿Qué desea?","Was möchten Sie?"],["Un café con leche, por favor.","Einen Milchkaffee, bitte."],["Quiero un agua.","Ich möchte ein Wasser.",["Quisiera un agua.","Quiero agua."]],["Para mí, un té.","Für mich einen Tee."],["¿Algo más?","Sonst noch etwas?"],["Nada más, gracias.","Nichts weiter, danke."],["un bocadillo de queso","ein Käsebrötchen"],["La cuenta, por favor.","Die Rechnung, bitte."],["¿Cuánto es?","Wie viel macht das?"],["Son cinco euros.","Das macht fünf Euro."],["¿Puedo pagar con tarjeta?","Kann ich mit Karte zahlen?"],["Claro.","Klar."]],
+ dialog:[["Kellner","Buenos días. ¿Qué desea?","Guten Morgen. Was möchten Sie?"],["Ana","Un café con leche, por favor.","Einen Milchkaffee, bitte."],["Kellner","¿Algo más?","Sonst noch etwas?"],["Ana","Sí, un bocadillo de queso.","Ja, ein Käsebrötchen."],["Kellner","Muy bien. Aquí tiene.","Sehr gut. Bitte schön."],["Ana","La cuenta, por favor. ¿Cuánto es?","Die Rechnung, bitte. Wie viel macht das?"],["Kellner","Son cinco euros.","Das macht fünf Euro."],["Ana","¿Puedo pagar con tarjeta?","Kann ich mit Karte zahlen?"],["Kellner","Claro.","Klar."]],
+ role:{scene:"Ein kleines Café in Madrid, morgens.",ai:"Kellner im Café; ihr siezt euch (usted)",goal:"Bestell ein Getränk und etwas zu essen, frag nach dem Preis und bezahl.",open:["Buenos días. ¿Qué desea?","Guten Morgen. Was möchten Sie?"]}},
+{id:"u3",title:"Nach dem Weg fragen",can:"Kann nach dem Weg fragen und einfache Antworten verstehen",
+ cards:[["Perdone.","Entschuldigung.",["Perdón."]],["¿Dónde está la estación?","Wo ist der Bahnhof?"],["¿Dónde está el baño?","Wo ist die Toilette?"],["a la derecha","rechts"],["a la izquierda","links"],["todo recto","geradeaus"],["la primera calle","die erste Straße"],["¿Está lejos?","Ist es weit?"],["Está muy cerca.","Es ist ganz in der Nähe."],["No entiendo.","Ich verstehe nicht."],["¿Puede repetir, por favor?","Können Sie das bitte wiederholen?"],["Muchas gracias.","Vielen Dank."],["De nada.","Gern geschehen."]],
+ dialog:[["Jonas","Perdone, ¿dónde está la estación?","Entschuldigung, wo ist der Bahnhof?"],["Passantin","Siga todo recto y gire a la izquierda en la primera calle.","Gehen Sie geradeaus und biegen Sie an der ersten Straße links ab."],["Jonas","Perdón, no entiendo. ¿Puede repetir, por favor?","Entschuldigung, ich verstehe nicht. Können Sie das bitte wiederholen?"],["Passantin","Todo recto y luego a la izquierda.","Geradeaus und dann links."],["Jonas","¿Está lejos?","Ist es weit?"],["Passantin","No, está muy cerca. Cinco minutos.","Nein, es ist ganz in der Nähe. Fünf Minuten."],["Jonas","¡Muchas gracias!","Vielen Dank!"],["Passantin","De nada.","Gern geschehen."]],
+ role:{scene:"Eine Straße in Sevilla. Du suchst das Museum.",ai:"eine hilfsbereite Passantin; ihr siezt euch (usted)",goal:"Frag nach dem Weg zum Museum, frag, ob es weit ist, und bedank dich.",open:["¿Sí? ¿Puedo ayudarle?","Ja? Kann ich Ihnen helfen?"]}},
+{id:"u4",title:"Beruf und Familie",can:"Kann über Beruf, Alter und Familie sprechen",
+ cards:[["¿A qué te dedicas?","Was machst du beruflich?"],["Soy ingeniero.","Ich bin Ingenieur.",["Soy ingeniera."]],["Trabajo en una oficina.","Ich arbeite in einem Büro."],["Me gusta mi trabajo.","Meine Arbeit gefällt mir."],["¿Cuántos años tienes?","Wie alt bist du?"],["Tengo treinta años.","Ich bin dreißig Jahre alt."],["¿Tienes hijos?","Hast du Kinder?"],["Tengo una hermana.","Ich habe eine Schwester."],["Estoy casado.","Ich bin verheiratet.",["Estoy casada."]],["mi familia","meine Familie"],["¡Qué interesante!","Wie interessant!"]],
+ dialog:[["Lucía","Jonas, ¿a qué te dedicas?","Jonas, was machst du beruflich?"],["Jonas","Soy ingeniero. Trabajo en una empresa de coches.","Ich bin Ingenieur. Ich arbeite bei einer Autofirma."],["Lucía","¡Qué interesante! ¿Te gusta tu trabajo?","Wie interessant! Gefällt dir deine Arbeit?"],["Jonas","Sí, me gusta mucho. ¿Y tú?","Ja, sehr. Und du?"],["Lucía","Soy profesora. ¿Tienes hijos?","Ich bin Lehrerin. Hast du Kinder?"],["Jonas","No, pero tengo una hermana en Hamburgo.","Nein, aber ich habe eine Schwester in Hamburg."]],
+ role:{scene:"Ein Abendessen mit Lucía und ihren Freunden.",ai:"Carlos, ein Freund von Lucía, neugierig und freundlich; ihr duzt euch",goal:"Erzähl von deinem Beruf, deinem Alter und deiner Familie. Frag Carlos auch etwas.",open:["Hola, soy Carlos, un amigo de Lucía. ¿A qué te dedicas?","Hallo, ich bin Carlos, ein Freund von Lucía. Was machst du beruflich?"]}},
+{id:"u5",title:"Auf dem Markt",can:"Kann auf dem Markt einkaufen und nach Preisen fragen",
+ cards:[["¿Qué le pongo?","Was darf es sein?"],["Quiero un kilo de tomates.","Ich möchte ein Kilo Tomaten."],["Medio kilo, por favor.","Ein halbes Kilo, bitte."],["¿Tiene manzanas?","Haben Sie Äpfel?"],["¿Cuánto cuesta?","Wie viel kostet das?"],["Es muy caro.","Das ist sehr teuer."],["barato","billig",["barata"]],["Aquí tiene.","Hier, bitte."],["dos","zwei"],["cinco","fünf"],["diez","zehn"],["veinte","zwanzig"]],
+ dialog:[["Verkäufer","¡Buenos días! ¿Qué le pongo?","Guten Morgen! Was darf es sein?"],["Ana","Quiero un kilo de tomates. ¿Cuánto cuesta?","Ich möchte ein Kilo Tomaten. Wie viel kostet das?"],["Verkäufer","Dos euros el kilo.","Zwei Euro das Kilo."],["Ana","¿Tiene manzanas?","Haben Sie Äpfel?"],["Verkäufer","Sí, claro. Hoy están muy buenas.","Ja, natürlich. Die sind heute sehr gut."],["Ana","Medio kilo, por favor.","Ein halbes Kilo, bitte."],["Verkäufer","Aquí tiene. Son tres euros.","Hier, bitte. Das macht drei Euro."]],
+ role:{scene:"Ein Wochenmarkt in Valencia.",ai:"Marktverkäufer für Obst und Gemüse; er siezt die Kundschaft (usted)",goal:"Kauf zwei Sorten Obst oder Gemüse, frag nach dem Preis und bezahl.",open:["¡Buenos días! ¿Qué le pongo?","Guten Morgen! Was darf es sein?"]}}
+];
+const LANGS=[["ES","Spanisch",1],["EN","Englisch",0],["FR","Französisch",0],["IT","Italienisch",0],["DE","Deutsch",0]];
+const GOALS=["Alltag","Reisen","Arbeit","Familie und Partner"];
+const CARD={};UNITS.forEach(u=>u.cards.forEach((c,i)=>CARD[u.id+"-"+i]={id:u.id+"-"+i,es:c[0],de:c[1],alt:c[2]||[],u:u.id}));
+
+/* ---------- Hilfen ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAY=864e5;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().replace(/[¿¡?!.,;:"'«»()…\-]/g," ").replace(/\s+/g," ").trim();
+const strip=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"");
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const ICON={
+ spk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+ mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+ go:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'};
+
+/* ---------- Plattform: in Claude (Artifact) oder als eigenständige PWA ---------- */
+const P={ai:null,tts:null,dict:null,db:null,uid:null};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const inClaude=!!(window.claude&&window.claude.use);
+async function initPlatform(){
+ if(!inClaude)return;
+ const get=n=>window.claude.use(n).catch(()=>null);
+ const [s,t,d,db,u]=await Promise.all(["sample","tts","dictation","db","user"].map(get));
+ P.ai=s;P.tts=t;P.dict=d;
+ if(d){d.onPartial(({text})=>Mic.partial(text));d.onFinal(({text})=>Mic.final(text));d.onState(({state})=>{if(state==="idle")Mic.ended()})}
+ if(db&&u){try{const id=await u.id();if(id){P.db=db;P.uid=id}}catch(e){}}
+ if(P.db)await loadRemote();
+ refreshMic();
+}
+
+/* Sprachausgabe */
+let esVoice=null;
+function pickVoice(){if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices();esVoice=v.find(x=>/^es[-_]ES/i.test(x.lang))||v.find(x=>/^es/i.test(x.lang))||null}
+if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function webSay(text){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";if(esVoice)u.voice=esVoice;u.rate=.92;speechSynthesis.speak(u)}
+function say(text){
+ if(Mic.on)return;
+ if(P.tts){P.tts.speak(text,{language:"es",rate:.95}).catch(e=>{if(e&&e.code==="not_granted"){P.tts=null;webSay(text)}});return}
+ webSay(text);
+}
+const canListen=()=>!!(P.tts||window.speechSynthesis);
+
+/* Spracheingabe */
+const Mic={on:false,h:null,buf:"",rec:null,
+ avail(){return !!(P.dict||(!inClaude&&SR))},
+ start(h){
+  this.h=h;this.buf="";
+  if(P.tts)try{P.tts.stop()}catch(e){}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(P.dict){this.on=true;P.dict.start().catch(e=>{this.on=false;if(e&&e.code==="not_granted"){P.dict=null;refreshMic()}this.h&&this.h.end("")});}
+  else if(SR){const r=new SR();r.lang="es-ES";r.interimResults=true;r.continuous=false;
+   r.onresult=e=>{let f="",p="";for(const x of e.results){if(x.isFinal)f+=x[0].transcript;else p+=x[0].transcript}this.buf=f.trim();this.h&&this.h.partial((f+" "+p).trim())};
+   r.onerror=()=>{};r.onend=()=>this.ended();this.rec=r;this.on=true;try{r.start()}catch(e){this.on=false}}
+  refreshMic();
+ },
+ stop(){if(P.dict)P.dict.stop().catch(()=>{});else if(this.rec)this.rec.stop()},
+ partial(t){this.h&&this.h.partial((this.buf+" "+t).trim())},
+ final(t){this.buf=(this.buf+" "+t).trim();this.h&&this.h.partial(this.buf)},
+ ended(){if(!this.on)return;this.on=false;const h=this.h;this.h=null;refreshMic();h&&h.end(this.buf)}
+};
+
+/* ---------- Zustand und Speicherung ---------- */
+const KEY="sprachapp.v1";
+const fresh=()=>({v:1,lang:null,goal:null,cards:{},extra:{},done:{},log:[],offset:0,at:0});
+let st=fresh();
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.v===1)st=s}catch(e){}
+const Now=()=>Date.now()+(st.offset||0);
+let saveT=null,saving=false,dirty=false;
+function save(){st.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}dirty=true;clearTimeout(saveT);saveT=setTimeout(flush,1500)}
+async function flush(){
+ if(!P.db||saving||!dirty)return;saving=true;dirty=false;
+ try{await P.db.doc("data/users/"+P.uid+"/state").set({json:JSON.stringify(st),at:st.at})}
+ catch(e){if(e&&["invalid_argument","revoked","not_granted","capability_disabled"].includes(e.code))P.db=null;else dirty=true}
+ saving=false;if(dirty&&P.db)saveT=setTimeout(flush,3000);
+}
+async function loadRemote(){
+ try{
+  const snap=await Promise.race([P.db.doc("data/users/"+P.uid+"/state").get(),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),10000))]);
+  if(snap.exists){const d=snap.data();if(d&&d.at>(st.at||0)){const s=JSON.parse(d.json);if(s&&s.v===1){st=s;try{localStorage.setItem(KEY,d.json)}catch(e){}if(!S)route()}}}
+  else if(st.lang){dirty=true;flush()}
+ }catch(e){}
+}
+
+/* ---------- Wiederholungsplan: FSRS-4.5 mit Standardgewichten ---------- */
+const W=[0.4872,1.4003,3.7145,13.8206,5.1618,1.2298,0.8975,0.031,1.6474,0.1367,1.0461,2.1072,0.0793,0.3246,1.587,0.2272,2.8755];
+const clampD=d=>Math.min(10,Math.max(1,d));
+const D0=g=>clampD(W[4]-(g-3)*W[5]);
+const Rf=(t,s)=>Math.pow(1+19/81*t/s,-.5);
+function grade(id,g){
+ const now=Now();const c=st.cards[id]||(st.cards[id]={reps:0,lapses:0});
+ if(!c.s){c.s=W[g-1];c.d=D0(g)}
+ else{const r=Rf(Math.max(0,(now-c.last)/DAY),c.s);
+  if(g===1)c.s=Math.min(c.s,W[11]*Math.pow(c.d,-W[12])*(Math.pow(c.s+1,W[13])-1)*Math.exp(W[14]*(1-r)));
+  else c.s=c.s*(1+Math.exp(W[8])*(11-c.d)*Math.pow(c.s,-W[9])*(Math.exp(W[10]*(1-r))-1)*(g===2?W[15]:1)*(g===4?W[16]:1));
+  c.s=Math.max(.1,c.s);c.d=clampD(W[7]*D0(3)+(1-W[7])*(c.d-W[6]*(g-3)))}
+ c.reps++;if(g===1)c.lapses++;c.last=now;
+ c.due=g===1?now+10*60e3:now+Math.max(1,Math.round(c.s))*DAY;
+ save();
+}
+const strength=id=>{const c=st.cards[id];if(!c||!c.s)return 0;return Rf(Math.max(0,(Now()-c.last)/DAY),c.s)};
+const card=id=>CARD[id]||(st.extra[id]&&Object.assign({id,alt:[]},st.extra[id]));
+const dueIds=()=>Object.keys(st.cards).filter(id=>card(id)&&st.cards[id].due<=Now()).sort((a,b)=>st.cards[a].due-st.cards[b].due);
+const nextUnit=()=>UNITS.find(u=>!st.done[u.id]);
+
+/* ---------- Bewertung von Antworten ---------- */
+function check(input,c,spoken){
+ const a=norm(input);const answers=[c.es,...c.alt];
+ if(!a)return{r:"bad",ans:c.es};
+ let acc=null;
+ for(const x of answers){const n=norm(x);if(a===n)return{r:"ok",ans:x};if(strip(a)===strip(n))acc=acc||{r:"accent",ans:x}}
+ if(acc)return acc;
+ for(const x of answers){const n=strip(norm(x)),y=strip(a),d=lev(y,n);
+  if(spoken){const sim=1-d/Math.max(n.length,y.length);if(sim>=.8)return{r:"ok",ans:x};if(sim>=.6)return{r:"typo",ans:x}}
+  else if(d<=(n.length>=12?2:n.length>=5?1:0))return{r:"typo",ans:x}}
+ return{r:"bad",ans:c.es};
+}
+
+/* ---------- Bildschirme ---------- */
+const app=$("#app");
+let S=null;
+function route(){S=null;if(!st.lang)return onboarding();home()}
+
+function onboarding(step){
+ if(step==="goal"){
+  app.innerHTML=`<div class="top"><button class="link" id="back">Zurück</button></div>
+  <h1>Wofür lernst du?</h1><p class="mute">Damit die Gespräche zu deinem Alltag passen. Du kannst das später ändern.</p>
+  <div class="list" style="margin-top:14px">${GOALS.map(g=>`<button class="item" data-g="${esc(g)}"><span class="t">${esc(g)}</span></button>`).join("")}</div>`;
+  $("#back").onclick=()=>onboarding();
+  app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{st.goal=b.dataset.g;st.lang="ES";save();startSession()});
+  return;
+ }
+ app.innerHTML=`<h1 style="margin-top:28px">Welche Sprache möchtest du lernen?</h1>
+ <p class="mute">Kurze tägliche Einheiten. Du tippst und sprichst, statt anzutippen. Wiederholt wird genau dann, wenn du sonst vergessen würdest.</p>
+ <div class="list langs" style="margin-top:18px">${LANGS.map(l=>`<button class="item ${l[2]?"av":""}" ${l[2]?`data-l="${l[0]}"`:"disabled"}><span class="flag">${l[0]}</span><span><span class="t">${l[1]}</span><br><span class="s">${l[2]?"Niveau A1 · 5 Themen":"Kommt im MVP"}</span></span>${l[2]?'<span class="tag on">Verfügbar</span>':'<span class="tag">Bald</span>'}</button>`).join("")}</div>
+ <p class="note">Prototyp zum Testen des Lerngefühls. Oberfläche vorerst nur auf Deutsch.</p>`;
+ app.querySelector("[data-l]").onclick=()=>onboarding("goal");
+}
+
+function estimate(){const d=dueIds().length,u=nextUnit();return Math.max(1,Math.round((d*9+(u?u.cards.length*22+60+240:0))/60))}
+function home(){
+ const due=dueIds(),u=nextUnit();
+ const ids=Object.keys(st.cards).filter(id=>card(id));
+ const bins=[0,0,0,0,0];
+ const newCount=Object.keys(CARD).length-Object.keys(st.cards).filter(id=>CARD[id]).length;
+ bins[0]=newCount;
+ ids.forEach(id=>{const s=st.cards[id].s||0;bins[s<3?1:s<10?2:s<40?3:4]++});
+ const mx=Math.max(1,...bins);
+ const last=st.log[st.log.length-1];
+ const week=st.log.filter(l=>Date.now()-l.t<7*DAY);
+ const wkMin=Math.round(week.reduce((a,l)=>a+l.sec,0)/60),wkRet=week.reduce((a,l)=>a+l.retr,0);
+ const what=u?(due.length?`${due.length} Wiederholungen, dann neu: ${u.title}`:`Neu: ${u.title}`):(due.length?`${due.length} Wiederholungen`:"Alles erledigt. Morgen kommen neue Wiederholungen.");
+ const learned=UNITS.filter(x=>st.done[x.id]);
+ app.innerHTML=`<div class="top"><span class="mute small">Spanisch · A1</span><button class="link" id="lang">Sprache</button></div>
+ <h1>${u||due.length?"Heute":"Für heute fertig"}</h1>
+ <div class="today">
+  <p class="sub" style="margin:0">${esc(what)}</p>
+  ${u||due.length?`<button class="btn" id="go" data-primary>Lernen · ca. ${estimate()} Min.</button>`:""}
+ </div>
+ <h2>Dein Karteikasten</h2>
+ <div class="box" aria-hidden="true">${bins.map(b=>`<div class="slot"><div class="stack" style="height:${b?Math.max(6,b/mx*100):0}%"></div></div>`).join("")}</div>
+ <div class="boxlbl">${["Neu","Tage","Woche","Monat","Sicher"].map((l,i)=>`<div><b>${bins[i]}</b>${l}</div>`).join("")}</div>
+ <p class="small mute" style="margin-top:8px">Jede richtige Antwort schiebt eine Karte weiter nach hinten. Ganz rechts liegt, was du auch in einem Monat noch weißt.</p>
+ <h2>Was du kannst</h2>
+ <div class="list">${UNITS.map(x=>{const cid=x.cards.map((_,i)=>x.id+"-"+i);const m=st.done[x.id]?Math.round(cid.reduce((a,id)=>a+strength(id),0)/cid.length*100):0;
+  return `<div class="item" style="display:block"><div class="row"><span class="t" style="flex:1">${esc(x.can)}</span><span class="tag ${st.done[x.id]?"on":""}">${st.done[x.id]?m+" %":x===u?"Als Nächstes":"Offen"}</span></div>${st.done[x.id]?`<div class="meter"><i style="width:${m}%"></i></div>`:""}</div>`}).join("")}</div>
+ <p class="small mute" style="margin-top:8px">Prozent = wie sicher du die Sätze dieses Themas gerade abrufen kannst. Der Wert sinkt, wenn du lange nicht wiederholst.</p>
+ <h2>Diese Woche</h2>
+ <div class="panel nums">
+  <div class="num"><b>${wkMin}</b><span>Minuten</span></div>
+  <div class="num"><b>${wkRet}</b><span>Abrufe</span></div>
+  <div class="num"><b>${last?(last.retr/Math.max(1,last.sec/60)).toFixed(1):"–"}</b><span>Abrufe pro Min. zuletzt</span></div>
+ </div>
+ ${learned.length&&P.ai?`<h2>Frei sprechen</h2><div class="list">${learned.map(x=>`<button class="item" data-role="${x.id}"><span><span class="t">${esc(x.role.scene)}</span><br><span class="s">${esc(x.role.goal)}</span></span></button>`).join("")}</div>`:""}
+ <h2>Testmodus</h2>
+ <div class="list">
+  <button class="item" id="skip"><span><span class="t">Einen Tag vorspulen</span><br><span class="s">Zeigt, welche Karten morgen wiederkommen${st.offset?` · bisher ${Math.round(st.offset/DAY)} Tag(e)`:""}</span></span></button>
+  <button class="item" id="reset"><span><span class="t" style="color:var(--bad)">Fortschritt zurücksetzen</span></span></button>
+ </div>
+ <div class="confirm" id="rc"><button class="btn sec" id="rn">Abbrechen</button><button class="btn" style="background:var(--bad)" id="ry">Zurücksetzen</button></div>
+ <p class="note">Prototyp. ${P.db?"Dein Fortschritt wird in deinem Claude-Konto gespeichert.":"Dein Fortschritt wird nur in diesem Browser gespeichert."} ${P.ai?"":"KI-Gespräche sind hier nicht verfügbar."}</p>`;
+ const go=$("#go");if(go)go.onclick=startSession;
+ $("#lang").onclick=()=>onboarding();
+ $("#skip").onclick=()=>{st.offset=(st.offset||0)+DAY;save();home()};
+ $("#reset").onclick=()=>$("#rc").classList.add("on");
+ $("#rn").onclick=()=>$("#rc").classList.remove("on");
+ $("#ry").onclick=()=>{st=fresh();save();route()};
+ app.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>startSession(b.dataset.role));
+}
+
+/* ---------- Lernsitzung ---------- */
+function buildSteps(roleOnly){
+ if(roleOnly)return[{t:"role",u:roleOnly,free:true},{t:"sum"}];
+ const steps=[];
+ dueIds().slice(0,30).forEach((id,k)=>{const c=st.cards[id];const modes=["write",canListen()?"listen":"write",Mic.avail()?"speak":"write"];steps.push({t:"ex",id,mode:st.extra[id]?"write":modes[(c.reps+k)%3]})});
+ const u=nextUnit();
+ if(u){
+  steps.push({t:"dialog",u:u.id});
+  const ids=u.cards.map((_,i)=>u.id+"-"+i);
+  for(let i=0;i<ids.length;i+=3){const ch=ids.slice(i,i+3);ch.forEach(id=>steps.push({t:"intro",id}));shuffle([...ch]).forEach(id=>steps.push({t:"ex",id,mode:"write",fresh:true}))}
+  steps.push({t:"role",u:u.id});
+ }
+ steps.push({t:"sum",unit:u&&u.id});
+ return steps;
+}
+function startSession(roleOnly){
+ S={steps:buildSteps(typeof roleOnly==="string"?roleOnly:null),i:0,retr:0,ok:0,t0:Date.now(),errors:[],graded:{},tries:{},busy:false};
+ app.innerHTML=`<div class="top" style="gap:10px"><button class="x" id="quit" aria-label="Beenden">✕</button><div class="prog"><i id="pb"></i></div></div>
+ <div id="stage"></div>
+ <div id="bar">
+  <div class="chars" id="chars">${["á","é","í","ó","ú","ñ","ü","¿","¡"].map(c=>`<button data-c="${c}" tabindex="-1">${c}</button>`).join("")}</div>
+  <form class="inrow" id="form" autocomplete="off"><button type="button" class="icon" id="mic" aria-label="Sprechen">${ICON.mic}</button><input id="inp" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" lang="es"><button class="icon go" id="send" aria-label="Senden">${ICON.go}</button></form>
+  <div class="under"><button type="button" id="hint">Tipp</button><button type="button" id="dunno">Weiß ich nicht</button></div>
+ </div>`;
+ $("#quit").onclick=()=>{finishLog();route()};
+ $("#chars").addEventListener("mousedown",e=>e.preventDefault());
+ $("#chars").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;const i=$("#inp"),p=i.selectionStart??i.value.length;i.value=i.value.slice(0,p)+b.dataset.c+i.value.slice(i.selectionEnd??p);i.focus();i.setSelectionRange(p+1,p+1)};
+ $("#form").onsubmit=e=>{e.preventDefault();submit(false)};
+ $("#mic").onclick=micClick;
+ $("#hint").onclick=hint;
+ $("#dunno").onclick=()=>{if(S.mode==="ex"&&!S.answered)answer("",false,true)};
+ show();
+}
+function refreshMic(){const m=$("#mic");if(!m)return;m.style.display=Mic.avail()?"":"none";m.classList.toggle("rec",Mic.on)}
+function micClick(){
+ if(Mic.on){Mic.stop();return}
+ if(S&&S.answered)return;
+ const i=$("#inp");i.value="";
+ Mic.start({partial:t=>{i.value=t},end:t=>{i.value=t;if(t.trim())submit(true)}});
+}
+function setBar(mode,ph){
+ const bar=$("#bar");bar.style.display=mode==="none"?"none":"";
+ $("#chars").style.display=mode==="none"?"none":"";
+ $(".under").style.visibility=S.mode==="ex"?"visible":"hidden";
+ const i=$("#inp");i.placeholder=ph||"";
+ refreshMic();
+}
+function progress(){$("#pb").style.width=(S.i/S.steps.length*100)+"%"}
+function show(){
+ const step=S.steps[S.i];progress();
+ S.answered=false;S.hinted=0;S.tStart=Date.now();S.mode=step.t;
+ const i=$("#inp");if(i)i.value="";
+ ({ex:showEx,intro:showIntro,dialog:showDialog,role:showRole,sum:showSum})[step.t](step);
+}
+function next(){S.i++;if(S.i>=S.steps.length)return route();show()}
+const focusInp=()=>{const i=$("#inp");if(i&&document.activeElement!==i)i.focus({preventScroll:true})};
+
+function showIntro(step){
+ const c=card(step.id);
+ $("#stage").innerHTML=`<div class="lbl">Neu</div><div class="es">${esc(c.es)}</div><div class="sub">${esc(c.de)}</div>
+ <div class="row" style="margin-top:6px"><button class="speak" id="spk" aria-label="Anhören">${ICON.spk}</button><span class="small mute">Einmal laut nachsprechen, dann Enter.</span></div>`;
+ $("#spk").onclick=()=>{say(c.es);focusInp()};
+ setBar("input","Abtippen oder Enter");
+ S.mode="intro";say(c.es);focusInp();
+}
+function showEx(step){
+ const c=card(step.id);S.mode="ex";S.card=c;S.step=step;
+ let h="";
+ if(step.mode==="listen"){h=`<div class="lbl">Hör zu und schreib, was du hörst</div><div class="row" style="justify-content:center;padding:10px 0"><button class="speak big" id="spk" aria-label="Nochmal anhören">${ICON.spk}</button></div>`}
+ else if(step.mode==="speak"){h=`<div class="lbl">Sag es auf Spanisch</div><div class="de">${esc(c.de)}</div><p class="small mute" style="margin:0">Tipp aufs Mikrofon und sprich. Tippen geht auch.</p>`}
+ else{h=`<div class="lbl">${st.extra[step.id]?"Dein Fehler von neulich · auf Spanisch":"Auf Spanisch"}</div><div class="de">${esc(c.de)}</div>`}
+ $("#stage").innerHTML=h+`<div id="fb"></div>`;
+ const spk=$("#spk");if(spk)spk.onclick=()=>{say(c.es);focusInp()};
+ setBar("input",step.mode==="listen"?"Was hörst du?":"Antwort");
+ if(step.mode==="listen")say(c.es);
+ focusInp();
+}
+function hint(){
+ if(S.mode!=="ex"||S.answered)return;
+ const w=S.card.es.split(" ");S.hinted=Math.min(w.length,S.hinted+1);
+ const i=$("#inp");i.value=w.slice(0,S.hinted).join(" ")+(S.hinted<w.length?" ":"");focusInp();
+}
+function submit(spoken){
+ if(Mic.on)Mic.stop();
+ const v=$("#inp").value;
+ if(S.mode==="intro"){
+  if(v.trim()){const r=check(v,S.steps[S.i].id&&card(S.steps[S.i].id),false);if(r.r==="bad"){$("#inp").classList.add("shake");$("#inp").value="";$("#inp").placeholder="Nicht ganz. Nochmal oder Enter";return}}
+  return next();
+ }
+ if(S.mode==="ex"){if(S.answered){clearTimeout(S.adv);return next()}if(!v.trim())return;return answer(v,spoken,false)}
+ if(S.mode==="role"){if(v.trim())roleSend(v.trim());return}
+ if(S.mode==="dialog"||S.mode==="sum"){const b=document.querySelector("[data-primary]");if(b)b.click()}
+}
+function answer(v,spoken,gaveUp){
+ const c=S.card,step=S.step;S.answered=true;
+ const r=gaveUp?{r:"bad",ans:c.es}:check(v,c,spoken);
+ const dt=(Date.now()-S.tStart)/1000;
+ let g=r.r==="ok"?(S.hinted?2:(dt<2.5+c.es.length*.12?4:3)):r.r==="bad"?1:2;
+ S.retr++;if(r.r!=="bad")S.ok++;
+ if(!S.graded[step.id]){S.graded[step.id]=1;grade(step.id,g)}
+ if(r.r==="bad"){
+  S.errors.push(step.id);
+  const n=(S.tries[step.id]=(S.tries[step.id]||0)+1);
+  if(n<3){let pos=Math.min(S.i+4,S.steps.length);const stop=S.steps.findIndex((x,k)=>k>S.i&&(x.t==="role"||x.t==="sum"||x.t==="dialog"));if(stop>-1&&pos>stop)pos=stop;S.steps.splice(pos,0,{t:"ex",id:step.id,mode:"write",retry:true});}
+ }
+ const txt={ok:"Richtig",accent:"Richtig, achte auf die Akzente",typo:spoken?"Fast, so klingt es richtig":"Fast richtig",bad:gaveUp?"Lösung":"Noch nicht"}[r.r];
+ const cls=r.r==="ok"?"ok":r.r==="bad"?"bad":"mid";
+ $("#fb").innerHTML=`<div class="fb ${cls}"><b>${txt}</b><div class="es">${esc(r.ans)}</div>${step.mode==="listen"||st.extra[step.id]?`<div class="you">${esc(c.de)}</div>`:""}${c.note?`<div class="you">${esc(c.note)}</div>`:""}${r.r!=="ok"&&v?`<div class="you">Deine Antwort: ${esc(v)}</div>`:""}${r.r!=="ok"?'<div class="you">Enter für weiter</div>':""}</div>`;
+ $(".under").style.visibility="hidden";
+ if(step.mode!=="listen"||r.r!=="ok")say(r.ans);
+ if(r.r==="ok")S.adv=setTimeout(()=>{if(S&&S.answered&&S.steps[S.i]===step)next()},1100);
+ focusInp();
+}
+function showDialog(step){
+ const u=UNITS.find(x=>x.id===step.u);const who=[...new Set(u.dialog.map(l=>l[0]))];
+ $("#stage").style.justifyContent="flex-start";
+ $("#stage").innerHTML=`<div class="lbl">Neues Thema · ${esc(u.title)}</div>
+ <div class="row"><p style="margin:0;flex:1">Lies und hör den Dialog. Tipp auf eine Zeile für die Übersetzung.</p><button class="speak" id="all" aria-label="Alles anhören">${ICON.spk}</button></div>
+ <div class="dlg">${u.dialog.map((l,k)=>`<button class="line ${who.indexOf(l[0])%2?"r":""}" data-k="${k}"><span class="who">${esc(l[0])}</span><span class="t">${esc(l[1])}</span><span class="tr" hidden>${esc(l[2])}</span></button>`).join("")}</div>
+ <button class="btn" id="dn" data-primary style="margin-top:8px">Weiter zu den Sätzen</button>`;
+ app.querySelectorAll(".line").forEach(b=>b.onclick=()=>{b.querySelector(".tr").hidden=false;say(u.dialog[b.dataset.k][1])});
+ $("#all").onclick=()=>{
+  if(P.tts){P.tts.speak(u.dialog.map(l=>({text:l[1],voice:who.indexOf(l[0])%2?"airy":"rounded",language:"es"}))).catch(()=>{});}
+  else if(window.speechSynthesis){speechSynthesis.cancel();u.dialog.forEach(l=>{const x=new SpeechSynthesisUtterance(l[1]);x.lang="es-ES";if(esVoice)x.voice=esVoice;x.rate=.9;x.pitch=who.indexOf(l[0])%2?1.15:.9;speechSynthesis.speak(x)})}
+ };
+ $("#dn").onclick=()=>{$("#stage").style.justifyContent="";if(P.tts)try{P.tts.stop()}catch(e){};if(window.speechSynthesis)speechSynthesis.cancel();next()};
+ setBar("none");
+ if(document.activeElement)document.activeElement.blur();
+}
+
+/* KI-Gespräch */
+function showRole(step){
+ const u=UNITS.find(x=>x.id===step.u);S.mode="role";S.role={u,hist:[{who:"ai",text:u.role.open[0],de:u.role.open[1]}],turns:0,done:false};
+ $("#stage").style.justifyContent="flex-start";
+ if(!P.ai){
+  $("#stage").innerHTML=`<div class="lbl">Sprechen · ${esc(u.title)}</div><div class="panel"><p><b>Gespräch mit der KI</b></p><p class="mute">Hier würdest du jetzt ein kurzes Rollenspiel führen und sofort Korrekturen bekommen. Das geht nur, wenn die App in Claude geöffnet ist.</p></div><button class="btn" data-primary id="skp">Weiter</button>`;
+  $("#skp").onclick=()=>{$("#stage").style.justifyContent="";next()};setBar("none");return;
+ }
+ $("#stage").innerHTML=`<div class="lbl">Sprechen · ${esc(u.title)}</div><div class="goal"><b>${esc(u.role.scene)}</b> ${esc(u.role.goal)}</div><div class="chat" id="chat"></div><div id="rend"></div>`;
+ renderChat();setBar("role",Mic.avail()?"Antworten oder sprechen":"Auf Spanisch antworten");say(u.role.open[0]);focusInp();
+}
+function renderChat(){
+ const R=S.role;
+ $("#chat").innerHTML=R.hist.map(h=>h.who==="ai"?`<div class="msg"><div class="t">${esc(h.text)}</div><div class="tr">${esc(h.de)}</div></div>`
+  :`<div class="msg me"><div class="t">${esc(h.text)}</div></div>${h.corr?`<div class="corr">Besser: <b>${esc(h.corr)}</b>${h.expl?`<br>${esc(h.expl)}`:""}</div>`:h.checked?`<div class="corr" style="background:var(--okSoft);color:var(--ok)">Passt.</div>`:""}`).join("")+(R.wait?`<div class="msg"><span class="dots mute">Schreibt</span></div>`:"");
+ $("#rend").innerHTML=R.turns>0&&!R.wait?`<button class="btn ${R.done?"":"sec"}" id="rdone" ${R.done?"data-primary":""} style="margin-top:6px">${R.done?"Gespräch abgeschlossen · Weiter":"Gespräch beenden"}</button>`:"";
+ const d=$("#rdone");if(d)d.onclick=()=>{$("#stage").style.justifyContent="";next()};
+ const last=$("#chat").lastElementChild;if(last)last.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+async function roleSend(text){
+ const R=S.role;if(R.wait||R.done)return;
+ $("#inp").value="";
+ const me={who:"me",text};R.hist.push(me);R.wait=true;S.retr++;renderChat();
+ const u=R.u;
+ const prompt=`Du bist Gesprächspartner in einer Spanisch-Übung für deutschsprachige Anfänger (Niveau A1).
+Szene: ${u.role.scene}
+Deine Rolle: ${u.role.ai}
+Ziel des Lernenden: ${u.role.goal}
+Regeln: Sprich nur sehr einfaches Spanisch (A1), höchstens zwei kurze Sätze. Bleib in deiner Rolle und führe das Gespräch mit einer Frage weiter. Ist das Ziel erreicht oder sind es mehr als 5 Wechsel, verabschiede dich freundlich und setze "fertig" auf true.
+Prüfe NUR die letzte Nachricht des Lernenden. Fehlende Akzente, Groß- und Kleinschreibung und Satzzeichen sind KEINE Fehler. Ist sie grammatisch falsch, unnatürlich oder enthält sie Deutsch, setze "ok" auf false und gib die natürliche korrekte Version, möglichst nah an dem, was gemeint war.
+
+Bisheriges Gespräch:
+${R.hist.map(h=>(h.who==="ai"?"Du: ":"Lernender: ")+h.text).join("\n")}
+
+Antworte ausschließlich mit einem JSON-Objekt, ohne Text davor oder danach:
+{"ok":true,"korrektur":"","korrektur_de":"","erklaerung":"","antwort":"","antwort_de":"","fertig":false}
+korrektur = korrigierter spanischer Satz (leer wenn ok); korrektur_de = deutsche Bedeutung davon; erklaerung = ein kurzer Satz auf Deutsch, höchstens 15 Wörter; antwort = deine nächste Replik auf Spanisch; antwort_de = deren deutsche Übersetzung.`;
+ let res=null;
+ try{const out=await P.ai(prompt,{modelTier:"default",cache:false});const m=(out.text||"").match(/\{[\s\S]*\}/);res=m?JSON.parse(m[0]):null}
+ catch(e){R.wait=false;R.hist.push({who:"ai",text:"…",de:e&&e.code==="rate_limited"?"Kurz zu viele Anfragen. Gleich nochmal versuchen.":"Die KI ist gerade nicht erreichbar."});if(e&&e.code==="not_granted")R.done=true;R.turns++;renderChat();return}
+ if(!S||S.role!==R)return;
+ R.wait=false;R.turns++;
+ if(res){
+  me.checked=true;
+  if(res.ok===false&&res.korrektur){me.corr=res.korrektur;me.expl=res.erklaerung||"";
+   const id="x"+Date.now().toString(36);st.extra[id]={es:res.korrektur,de:res.korrektur_de||res.korrektur,note:res.erklaerung||""};st.cards[id]={reps:0,lapses:0,due:Now()+20*3600e3};save();S.errors.push(id);}
+  else S.ok++;
+  if(res.antwort){R.hist.push({who:"ai",text:res.antwort,de:res.antwort_de||""});say(res.antwort)}
+  if(res.fertig||R.turns>=6)R.done=true;
+ }else R.hist.push({who:"ai",text:"…",de:"Antwort nicht verstanden. Schreib einfach weiter."});
+ renderChat();
+ if(R.done){setBar("none")}else focusInp();
+}
+
+/* Abschluss */
+function finishLog(){
+ if(!S||S.logged)return;S.logged=true;
+ const sec=Math.round((Date.now()-S.t0)/1000);
+ if(S.retr>0){st.log.push({t:Date.now(),retr:S.retr,ok:S.ok,sec});st.log=st.log.slice(-60);save()}
+}
+function showSum(step){
+ if(step.unit)st.done[step.unit]=true;
+ finishLog();save();
+ const sec=Math.max(1,(Date.now()-S.t0)/1000),rpm=S.retr/(sec/60),acc=S.retr?Math.round(S.ok/S.retr*100):0;
+ const errs=[...new Set(S.errors)].map(card).filter(Boolean).slice(0,6);
+ const tomorrow=dueIds().length;
+ const u=UNITS.find(x=>x.id===step.unit);
+ $("#stage").style.justifyContent="flex-start";
+ $("#stage").innerHTML=`<h1 style="margin-top:0">Für heute geschafft</h1>
+ ${u?`<p class="sub">Neu kannst du jetzt: ${esc(u.can.replace(/^Kann /,""))}.</p>`:""}
+ <div class="panel sumg"><div class="num"><b>${S.retr}</b><span>Abrufe</span></div><div class="num"><b>${rpm.toFixed(1)}</b><span>pro Minute</span></div><div class="num"><b>${acc} %</b><span>richtig</span></div></div>
+ ${errs.length?`<h2>Diese Sätze kommen morgen wieder</h2><div class="list">${errs.map(c=>`<div class="err"><span class="es">${esc(c.es)}</span><span class="small mute">${esc(c.de)}</span></div>`).join("")}</div>`:`<p class="mute" style="margin-top:14px">Keine Fehler heute.</p>`}
+ <p class="small mute" style="margin-top:14px">Zum Vergleich: In typischen Antipp-Apps sind es oft nur wenige echte Abrufe pro Minute. Hier zählt nur, was du selbst getippt oder gesagt hast.</p>
+ <button class="btn" data-primary id="fin" style="margin-top:10px">Fertig</button>`;
+ $("#fin").onclick=route;setBar("none");
+}
+
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&S&&(S.mode==="ex"||S.mode==="intro")&&document.activeElement!==$("#inp")&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();submit(false);return}
+ if(e.key==="Enter"&&document.activeElement!==$("#inp")){const b=document.querySelector("[data-primary]");if(b&&!e.repeat&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();b.click()}}});
+route();
+initPlatform().then(()=>{if(!S&&st.lang)home()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
